@@ -1,0 +1,37 @@
+name: Extract Pixel 7 Pro Hardware Map
+
+on:
+  workflow_dispatch:
+
+jobs:
+  extract-dtb:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Install tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y device-tree-compiler python3-pip
+          pip3 install extract-dtb
+
+      - name: Download pantah-kernels and extract cheetah DTB
+        run: |
+          mkdir -p work && cd work
+          git clone --depth 1 https://github.com kernels
+          find kernels -name "*dtb*" -exec cp {} . \;
+          ls -lh > ../cheetah_hw_map.txt
+          for f in *dtb*; do
+            extract-dtb "$f" -o "split_$f" || true
+          done
+          for d in split_*/*.dtb; do
+            if strings "$d" | grep -qi "cheetah"; then
+              echo "=== FOUND CHEETAH DTB: $d ===" >> ../cheetah_hw_map.txt
+              dtc -I dtb -O dts "$d" -o cheetah.dts
+              grep -E -A 25 "framebuffer|ufs|pcie|spi@|hsi2c|s6sy7|max77759|s2mpg" cheetah.dts >> ../cheetah_hw_map.txt || true
+            fi
+          done
+
+      - name: Upload Hardware Map Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: cheetah-hw-map
+          path: cheetah_hw_map.txt
