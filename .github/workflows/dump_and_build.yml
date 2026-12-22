@@ -11,22 +11,25 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y device-tree-compiler python3-pip
-          pip3 install extract-dtb
+          pip3 install extract-dtb mkbootimg
 
-      - name: Download pantah-kernels and extract cheetah DTB
+      - name: Unpack kernel images and extract cheetah DTB
         run: |
           mkdir -p work && cd work
-          git clone --depth 1 https://github.com/LineageOS/android_device_google_pantah-kernels.git kernels
-          find kernels -name "*dtb*" -exec cp {} . \;
-          ls -lh > ../cheetah_hw_map.txt
-          for f in *dtb*; do
-            extract-dtb "$f" -o "split_$f" || true
+          git clone --depth 1 https://github.+com/LineageOS/+android_device_google_pantah-kernels.git kernels
+          echo "=== KERNEL REPO FILES ===" > ../cheetah_hw_map.txt
+          ls -lh kernels >> ../cheetah_hw_map.txt
+          for img in kernels/*.img; do
+            echo "Unpacking $img" >> ../cheetah_hw_map.txt
+            unpack_bootimg --boot_img "$img" --out "unpacked_$(basename $img)" || true
+            extract-dtb "$img" -o "dtb_$(basename $img)" || true
           done
-          for d in split_*/*.dtb; do
+          find . -name "*dtb*" -exec extract-dtb {} -o extracted_all \; || true
+          for d in $(find . -name "*.dtb"); do
             if strings "$d" | grep -qi "cheetah"; then
               echo "=== FOUND CHEETAH DTB: $d ===" >> ../cheetah_hw_map.txt
-              dtc -I dtb -O dts "$d" -o cheetah.dts
-              grep -E -A 25 "framebuffer|ufs|pcie|spi@|hsi2c|s6sy7|max77759|s2mpg" cheetah.dts >> ../cheetah_hw_map.txt || true
+              dtc -I dtb -O dts "$d" -o cheetah.dts 2>/dev/null
+              grep -E -A 25 "framebuffer|ufs|pcie|spi@|hsi2c|s6sy7|max77759|s2mpg|memory@" cheetah.dts >> ../cheetah_hw_map.txt || true
             fi
           done
 
