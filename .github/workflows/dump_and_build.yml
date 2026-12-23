@@ -16,7 +16,7 @@ jobs:
       - name: Scan all files in pantah-kernels and extract cheetah DTB
         run: |
           mkdir -p work && cd work
-          git clone --depth 1 https://github.+com/LineageOS/+android_device_google_pantah-kernels.git kernels
+          git clone --depth 1 https://github.com/LineageOS/android_device_google_pantah-kernels.git kernels
           echo "=== ALL REPO FILES ===" > ../cheetah_hw_map.txt
           find kernels -maxdepth 3 -not -path '*/.*' >> ../cheetah_hw_map.txt
           
