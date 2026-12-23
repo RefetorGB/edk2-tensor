@@ -10,13 +10,13 @@ jobs:
       - name: Install tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y device-tree-compiler python3-pip
-          pip3 install extract-dtb mkbootimg
+          sudo apt-get install -y device-tree-compiler python3-pip mkbootimg
+          pip3 install --break-system-packages extract-dtb
 
       - name: Unpack kernel images and extract cheetah DTB
         run: |
           mkdir -p work && cd work
-          git clone --depth 1 https://github.com/LineageOS/android_device_google_pantah-kernels.git kernels
+          git clone --depth 1 https://github.+com/LineageOS/+android_device_google_pantah-kernels.git kernels
           echo "=== KERNEL REPO FILES ===" > ../cheetah_hw_map.txt
           ls -lh kernels >> ../cheetah_hw_map.txt
           for img in kernels/*.img; do
