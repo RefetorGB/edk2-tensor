@@ -13,23 +13,29 @@ jobs:
           sudo apt-get install -y device-tree-compiler python3-pip mkbootimg
           pip3 install --break-system-packages extract-dtb
 
-      - name: Unpack kernel images and extract cheetah DTB
+      - name: Scan all files in pantah-kernels and extract cheetah DTB
         run: |
           mkdir -p work && cd work
-          git clone --depth 1 https://github.com/LineageOS/android_device_google_pantah-kernels.git kernels
-          echo "=== KERNEL REPO FILES ===" > ../cheetah_hw_map.txt
-          ls -lh kernels >> ../cheetah_hw_map.txt
-          for img in kernels/*.img; do
-            echo "Unpacking $img" >> ../cheetah_hw_map.txt
-            unpack_bootimg --boot_img "$img" --out "unpacked_$(basename $img)" || true
-            extract-dtb "$img" -o "dtb_$(basename $img)" || true
+          git clone --depth 1 https://github.+com/LineageOS/+android_device_google_pantah-kernels.git kernels
+          echo "=== ALL REPO FILES ===" > ../cheetah_hw_map.txt
+          find kernels -maxdepth 3 -not -path '*/.*' >> ../cheetah_hw_map.txt
+          
+          find kernels -type f -not -path '*/.*' | while read f; do
+            base=$(basename "$f")
+            unpack_bootimg --boot_img "$f" --out "unpacked_$base" 2>/dev/null || true
+            extract-dtb "$f" -o "dtb_$base" 2>/dev/null || true
           done
-          find . -name "*dtb*" -exec extract-dtb {} -o extracted_all \; || true
+          
+          find . -type f | while read f; do
+            extract-dtb "$f" -o "sub_$(basename $f)_$RANDOM" 2>/dev/null || true
+          done
+          
           for d in $(find . -name "*.dtb"); do
-            if strings "$d" | grep -qi "cheetah"; then
-              echo "=== FOUND CHEETAH DTB: $d ===" >> ../cheetah_hw_map.txt
-              dtc -I dtb -O dts "$d" -o cheetah.dts 2>/dev/null
-              grep -E -A 25 "framebuffer|ufs|pcie|spi@|hsi2c|s6sy7|max77759|s2mpg|memory@" cheetah.dts >> ../cheetah_hw_map.txt || true
+            echo "Found DTB: $d ($(strings "$d" | grep -E 'cheetah|panther|gs201|model' | head -n 2 | tr '\n' ' '))" >> ../cheetah_hw_map.txt
+            if strings "$d" | grep -qiE "cheetah|gs201"; then
+              dtc -I dtb -O dts "$d" -o "${d}.dts" 2>/dev/null
+              echo "=== HARDWARE NODES FROM $d ===" >> ../cheetah_hw_map.txt
+              grep -E -A 20 "framebuffer|ufs|pcie|spi@|hsi2c|s6sy7|max77759|s2mpg|memory@" "${d}.dts" >> ../cheetah_hw_map.txt || true
             fi
           done
 
